@@ -1,6 +1,6 @@
 from urllib.parse import quote
 
-from app.services.order_display import flavor_view, slices, with_slices
+from app.services.order_display import combo_check, flavor_view, slices, with_slices
 
 
 def brl(v):
@@ -16,15 +16,27 @@ def _sizes(category_id):
 
 
 def build_order_message(tenant, ticket, order, cart, delivery_fee, subtotal, total):
-    lines = [f"*Novo pedido - {tenant.name}*", f"Pedido #{ticket}", ""]
+    def combo(item):
+        return combo_check(item.get("kind"), item.get("product_names"), item.get("category_name"), item.get("extras"),
+                           [p for p, _ in item.get("flavors", [])])
+
+    lines = []
+    if any(combo(i) for i in cart):
+        lines += ["🚨🚨 *COMBO* 🚨🚨", "_Avisar os pizzaiolos_"]
+    if any(i.get("notes") for i in cart):
+        lines.append("⚠️ *ATENÇÃO: PEDIDO COM OBSERVAÇÃO* ⚠️")
+    if lines:
+        lines.append("")
+    lines += [f"*Novo pedido - {tenant.name}*", f"Pedido #{ticket}", ""]
 
     for item in cart:
+        tag = "*[COMBO]* " if combo(item) else ""
         view = flavor_view(item.get("kind"), item.get("category_name"), [p.name for p, _ in item.get("flavors", [])],
                            item["product_names"])
         label = with_slices(item["variant_label"], slices(item.get("kind"), item["variant_label"], _sizes(item.get("category_id"))))
         size = f"{view['tag']} {label}" if view["tag"] else label
-        lines.append(f"▪ {item['quantity']}x {view['head']} — {size}" if view["tag"] else
-                     f"▪ {item['quantity']}x {view['head']} ({size})")
+        lines.append(f"▪ {tag}{item['quantity']}x {view['head']} — {size}" if view["tag"] else
+                     f"▪ {tag}{item['quantity']}x {view['head']} ({size})")
         lines += [f"   {extra}" for extra in view["lines"]]
         if item.get("border_name"):
             lines.append(f"   Borda: {item['border_name']}")

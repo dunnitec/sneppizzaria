@@ -21,6 +21,12 @@
   /* retirada: faixa preta com letra branca, para não ir para o motoboy por engano */
   .pickup { background: #000; color: #fff; font-size: calc(20pt * var(--fs)); font-weight: 900; text-align: center; padding: 2mm 1mm; margin: 2mm 0;
             -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* combo / observação: faixa preta no topo, para a recepção avisar os pizzaiolos */
+  .alert { background: #000; color: #fff; font-size: calc(24pt * var(--fs)); font-weight: 900; text-align: center; padding: 2mm 1mm; margin: 2mm 0;
+           letter-spacing: .5mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .alert.obs { background: #fff; color: #000; border: 3px solid #000; font-size: calc(16pt * var(--fs)); }
+  .items .combo { font-size: calc(11pt * var(--fs)); font-weight: 900; background: #000; color: #fff; border-radius: 2mm; padding: 0 1.5mm;
+                  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .meta { font-size: calc(11pt * var(--fs)); margin: 1mm 0 2mm; }
   .eta { font-size: calc(16pt * var(--fs)); font-weight: 900; border: 2px solid #000; text-align: center; padding: 1mm; margin: 2mm 0; }
   .who { font-size: calc(15pt * var(--fs)); font-weight: 700; margin: 2mm 0 0; }
@@ -54,6 +60,9 @@
     <span class="num">#{{ o.ticket }}</span>
     <span class="kind">{{ 'ENTREGA' if o.delivery else ('RETIRADA' if pickup else channel_labels[o.channel]|upper) }}{% if o.table_label %} {{ o.table_label }}{% endif %}</span>
   </div>
+  {% set alerts = o|order_alerts %}
+  {% if 'COMBO' in alerts %}<div class="alert">★ COMBO ★</div>{% endif %}
+  {% if 'OBSERVAÇÃO' in alerts %}<div class="alert obs">⚠ ATENÇÃO: PEDIDO COM OBS ⚠</div>{% endif %}
   {% if pickup %}<div class="pickup">★ RETIRADA NA LOJA ★</div>{% endif %}
   <div class="meta">{{ (o.created_at|local_time).strftime('%d/%m %H:%M') if o.created_at }} · {{ channel_labels[o.channel] }}{% if o.dispatch %} · Comanda {{ o.dispatch.number }} · {{ o.dispatch.courier.name }}{% endif %}</div>
 
@@ -70,7 +79,7 @@
     <li>
       <div class="pz"><span class="qty">{{ i.quantity }}x</span>
         <div class="names"><div>{{ v.head }}</div>{% for extra in v.lines %}<div>{{ extra }}</div>{% endfor %}</div></div>
-      <small>{% if v.tag %}<span class="type">{{ v.tag|upper }}</span> {% endif %}{{ i|size_text }}{% if i.border_name %} · Borda {{ i.border_name }}{% endif %}</small>
+      <small>{% if i|is_combo %}<span class="combo">COMBO</span> {% endif %}{% if v.tag %}<span class="type">{{ v.tag|upper }}</span> {% endif %}{{ i|size_text }}{% if i.border_name %} · Borda {{ i.border_name }}{% endif %}</small>
       {% if i.addon_names %}<small>+ {{ i.addon_names }}</small>{% endif %}
       {% if i.extras %}<small>Acompanha: {{ i.extras }}</small>{% endif %}
       {% if i.notes %}<small><b>OBS: {{ i.notes }}</b></small>{% endif %}

@@ -47,6 +47,34 @@ def item_view(item):
     return flavor_view(item.kind, item.category_name, names, item.product_names)
 
 
+def combo_check(kind, names_text, category_name, extras, products):
+    """Combo pede atenção da recepção: Pizza Trem, combo do dia, item com acompanhamento ou “combo” no nome."""
+    if kind == "metro" or extras:
+        return True
+    if "combo" in f"{names_text or ''} {category_name or ''}".lower():
+        return True
+    return any(getattr(p, "daily_days", None) for p in products if p is not None)
+
+
+def is_combo(item):
+    """O item do pedido gravado é um combo? (cupom e painel)"""
+    from app.extensions import db
+    from app.models import Product
+
+    products = [db.session.get(Product, f.product_id) for f in item.flavor_rows if f.product_id]
+    return combo_check(item.kind, item.product_names, item.category_name, item.extras, products)
+
+
+def order_alerts(order):
+    """Avisos no topo do cupom para a recepção passar aos pizzaiolos: COMBO e OBSERVAÇÃO."""
+    alerts = []
+    if any(is_combo(i) for i in order.items):
+        alerts.append("COMBO")
+    if any(i.notes for i in order.items):
+        alerts.append("OBSERVAÇÃO")
+    return alerts
+
+
 def slices(kind, label, sizes=None):
     """Quantos pedaços tem a pizza neste tamanho (ou None: não mostra).
 
