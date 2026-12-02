@@ -47,22 +47,43 @@ def item_view(item):
     return flavor_view(item.kind, item.category_name, names, item.product_names)
 
 
-def combo_check(kind, names_text, category_name, extras, products):
-    """Combo pede atenção da recepção: Pizza Trem, combo do dia, item com acompanhamento ou “combo” no nome."""
-    if kind == "metro" or extras:
+def combo_check(kind, names_text, category_name, products):
+    """Combo pede atenção da recepção: Pizza Trem, combo do dia ou “combo” no nome."""
+    if kind == "metro":
         return True
     if "combo" in f"{names_text or ''} {category_name or ''}".lower():
         return True
     return any(getattr(p, "daily_days", None) for p in products if p is not None)
 
 
-def is_combo(item):
-    """O item do pedido gravado é um combo? (cupom e painel)"""
+def _products(item):
     from app.extensions import db
     from app.models import Product
 
-    products = [db.session.get(Product, f.product_id) for f in item.flavor_rows if f.product_id]
-    return combo_check(item.kind, item.product_names, item.category_name, item.extras, products)
+    return [db.session.get(Product, f.product_id) for f in item.flavor_rows if f.product_id]
+
+
+def is_combo(item):
+    """O item do pedido gravado é um combo? (cupom e painel)"""
+    return combo_check(item.kind, item.product_names, item.category_name, _products(item))
+
+
+def split_parts(text):
+    """“1 Kuat 2L, Borda Caracol” ou um item por linha -> ["1 Kuat 2L", "Borda Caracol"]."""
+    return [part.strip() for part in re.split(r"[,;\n]|\s\+\s", text or "") if part.strip()]
+
+
+def combo_lines(item):
+    """O que vem no combo, uma coisa por linha no cupom.
+
+    Pizza Trem: o que o dono escreveu em “O que acompanha” (um por linha no painel).
+    Combo do dia: a descrição do item, separada por vírgula ou por linha.
+    """
+    lines = split_parts(item.extras) if item.kind == "metro" else []
+    for product in _products(item):
+        if product is not None and product.daily_days:
+            lines += split_parts(product.description)
+    return lines
 
 
 def order_alerts(order):

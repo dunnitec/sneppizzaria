@@ -29,7 +29,7 @@ def create_app(config_class=Config):
     from app.services.customers import format_phone, phone_key
     from app.services.hours import local_time
     from app.services.money import brl, money_input
-    from app.services.order_display import is_combo, item_view, order_alerts, size_text
+    from app.services.order_display import combo_lines, is_combo, item_view, order_alerts, size_text
 
     app.register_blueprint(public_bp)
     app.register_blueprint(orders_bp)
@@ -45,7 +45,7 @@ def create_app(config_class=Config):
     app.cli.add_command(import_photos)
     app.cli.add_command(import_static_banners)
     app.cli.add_command(import_addresses)
-    app.jinja_env.filters.update(item_view=item_view, size_text=size_text, is_combo=is_combo, order_alerts=order_alerts, phone=format_phone, any_phone=lambda raw: format_phone(phone_key(raw)) or raw, brl=brl, money_input=money_input, local_time=local_time)
+    app.jinja_env.filters.update(item_view=item_view, size_text=size_text, is_combo=is_combo, combo_lines=combo_lines, order_alerts=order_alerts, phone=format_phone, any_phone=lambda raw: format_phone(phone_key(raw)) or raw, brl=brl, money_input=money_input, local_time=local_time)
     from app.services.whatsapp import ready_link
 
     app.jinja_env.globals.update(static_url=static_url, ready_link=ready_link)

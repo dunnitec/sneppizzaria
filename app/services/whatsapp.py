@@ -17,7 +17,7 @@ def _sizes(category_id):
 
 def build_order_message(tenant, ticket, order, cart, delivery_fee, subtotal, total):
     def combo(item):
-        return combo_check(item.get("kind"), item.get("product_names"), item.get("category_name"), item.get("extras"),
+        return combo_check(item.get("kind"), item.get("product_names"), item.get("category_name"),
                            [p for p, _ in item.get("flavors", [])])
 
     lines = []
