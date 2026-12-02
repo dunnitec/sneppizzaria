@@ -28,7 +28,10 @@
   .items .combo { display: table; margin: 0 auto 1.5mm; background: #000; color: #fff; font-size: calc(18pt * var(--fs)); font-weight: 900;
                   border-radius: 4mm; padding: 0.5mm 4mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .items .part { font-size: calc(16pt * var(--fs)); font-weight: 900; line-height: 1.25; }
-  .items .obs { font-size: calc(15pt * var(--fs)); font-weight: 900; border: 2px solid #000; padding: 0.5mm 1.5mm; margin-top: 1mm; }
+  .alert-box { border-bottom: 2px solid #000; padding-bottom: 0.5mm; }
+  /* observação do item: faixa preta, letra branca em negrito */
+  .items .obs { background: #000; color: #fff; font-size: calc(15pt * var(--fs)); font-weight: 900; text-align: center; padding: 1mm 1.5mm; margin-top: 1.5mm;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .meta { font-size: calc(11pt * var(--fs)); margin: 1mm 0 2mm; }
   .eta { font-size: calc(16pt * var(--fs)); font-weight: 900; border: 2px solid #000; text-align: center; padding: 1mm; margin: 2mm 0; }
   .who { font-size: calc(15pt * var(--fs)); font-weight: 700; margin: 2mm 0 0; }
@@ -63,7 +66,7 @@
     <span class="kind">{{ 'ENTREGA' if o.delivery else ('RETIRADA' if pickup else channel_labels[o.channel]|upper) }}{% if o.table_label %} {{ o.table_label }}{% endif %}</span>
   </div>
   {% set alerts = o|order_alerts %}
-  {% if 'OBSERVAÇÃO' in alerts %}<div class="alert">⚠ ATENÇÃO: PEDIDO COM OBS ⚠</div>{% endif %}
+  {% if 'OBSERVAÇÃO' in alerts %}<div class="alert-box"><div class="alert">⚠ ATENÇÃO</div></div>{% endif %}
   {% if pickup %}<div class="pickup">★ RETIRADA NA LOJA ★</div>{% endif %}
   <div class="meta">{{ (o.created_at|local_time).strftime('%d/%m %H:%M') if o.created_at }} · {{ channel_labels[o.channel] }}{% if o.dispatch %} · Comanda {{ o.dispatch.number }} · {{ o.dispatch.courier.name }}{% endif %}</div>
 

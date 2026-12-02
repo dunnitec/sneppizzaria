@@ -28,7 +28,7 @@ def test_combo_is_highlighted_on_receipt_and_whatsapp(panel, open_store):
     for part in ("1 Kuat 2L", "Borda Caracol de Catupiry", "1 Broto Brigadeiro"):
         assert f'<div class="part">{part}</div>' in html  # cada parte do combo numa linha
     assert "Acompanha:" not in html
-    assert "PEDIDO COM OBS" not in html
+    assert "ATENÇÃO" not in html
 
 
 def test_notes_are_highlighted(panel, open_store):
@@ -36,7 +36,7 @@ def test_notes_are_highlighted(panel, open_store):
     o.items[0].notes = "sem cebola"
     db.session.commit()
     html = label(panel, o.id)
-    assert '<div class="alert">⚠ ATENÇÃO: PEDIDO COM OBS ⚠</div>' in html
+    assert '<div class="alert">⚠ ATENÇÃO</div>' in html
     assert '<div class="obs">OBS: sem cebola</div>' in html
     assert 'class="combo"' not in html
 
