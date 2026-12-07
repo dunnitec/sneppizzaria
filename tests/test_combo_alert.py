@@ -63,3 +63,9 @@ def test_build_your_own_is_not_a_combo():
     from types import SimpleNamespace
     from app.services.order_display import combo_check
     assert not combo_check("montar", "Açaí 500 ml", "Açaí", [SimpleNamespace(daily_days=None)])
+
+
+def test_premium_tag_is_black_on_receipt(panel, open_store):
+    html = label(panel, site_order(panel).id)  # Paulista, linha premium
+    assert '<span class="type premium">PREMIUM</span>' in html
+    assert '<span class="type">PREMIUM</span>' not in html
