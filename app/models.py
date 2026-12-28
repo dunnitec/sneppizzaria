@@ -275,9 +275,18 @@ class Addon(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     tenant_id = db.Column(db.Integer, db.ForeignKey("tenants.id"), nullable=False)
     name = db.Column(db.String(80), nullable=False)
-    price_whole = db.Column(db.Numeric(8, 2), nullable=False)  # inteira
-    price_half = db.Column(db.Numeric(8, 2), nullable=False)  # meia
+    price_whole = db.Column(db.Numeric(8, 2), nullable=False)  # pizza toda, tamanho inteira/grande
+    price_half = db.Column(db.Numeric(8, 2), nullable=False)  # pizza toda, tamanho pequeno (Broto...)
+    # só numa metade da pizza (ou só no sabor escolhido, no meio a meio); vazio = sem essa opção naquele tamanho
+    price_whole_side = db.Column(db.Numeric(8, 2))  # inteira/grande, só metade
+    price_half_side = db.Column(db.Numeric(8, 2))  # broto, só metade
     active = db.Column(db.Boolean, default=True)
+
+    def price_for(self, small, side=False):
+        """Preço de uma unidade: tamanho pequeno ou não, na pizza toda ou só numa metade (None = não tem)."""
+        if side:
+            return self.price_half_side if small else self.price_whole_side
+        return self.price_half if small else self.price_whole
 
 
 class Border(db.Model):

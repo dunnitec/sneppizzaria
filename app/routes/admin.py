@@ -883,6 +883,12 @@ def extras():
                         addon.name = _name(form[f"addon-name-{addon.id}"], "o nome do adicional", max_length=80)
                     addon.price_whole = _price(form[f"addon-whole-{addon.id}"], f"adicional {addon.name} (inteira)")
                     addon.price_half = _price(form.get(f"addon-half-{addon.id}"), f"adicional {addon.name} (broto)")
+                    # só metade: em branco = o cliente não tem essa opção naquele tamanho
+                    if f"addon-whole-side-{addon.id}" in form:
+                        addon.price_whole_side = _optional_money(
+                            form[f"addon-whole-side-{addon.id}"], f"adicional {addon.name} (inteira, só metade)")
+                        addon.price_half_side = _optional_money(
+                            form.get(f"addon-half-side-{addon.id}"), f"adicional {addon.name} (broto, só metade)")
                     addon.active = f"addon-active-{addon.id}" in form
             _save("Bordas e adicionais salvos.")
         except FormError as e:

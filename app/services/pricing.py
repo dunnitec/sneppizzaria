@@ -7,7 +7,8 @@ a página não muda o valor que chega para a loja.
 Regras: meio a meio cobra o sabor mais caro (pizza); lanche e “monte o seu” são um item por vez, sem borda,
 e o “monte o seu” aceita até N complementos grátis da lista da categoria (N = max_flavors do tamanho); o combo (kind="metro") tem preço
 fixo, sabores só das linhas que o dono escolheu e não leva borda paga;
-adicionais só nas categorias com allows_addons, no máximo MAX_ADDONS por pizza.
+adicionais só nas categorias com allows_addons, no máximo MAX_ADDONS por pizza; na pizza toda ou, se o dono
+cadastrou o preço de metade daquele tamanho, só numa metade (pizza de 1 sabor) ou só num sabor (meio a meio).
 Pizza com mix_sources (ex.: Premium com Doces) aceita meio a meio com sabores dessas linhas no mesmo
 tamanho, com pelo menos um sabor da própria linha; vale o preço mais caro, como no meio a meio comum.
 Promoções no ar (services/promotions.py) baixam o preço do sabor/tamanho antes
@@ -70,13 +71,31 @@ def _border(tenant, raw):
     return border
 
 
-def _addons(tenant, category, raw):
+def _addon_part(entry, n_flavors, is_pizza):
+    """Onde vai o adicional: None = pizza toda; "meia" = metade de pizza de 1 sabor; k = só no k-ésimo sabor."""
+    part = entry.get("part")
+    if part in (None, "", "toda"):
+        return None
+    if not is_pizza:
+        raise OrderError("Este item não tem adicional só na metade.")
+    if part == "meia":
+        if n_flavors != 1:
+            raise OrderError("No meio a meio, escolha em qual sabor vai o adicional.")
+        return "meia"
+    index = _int(part, "Adicional inválido.")
+    if n_flavors < 2 or not 0 <= index < n_flavors:
+        raise OrderError("Adicional inválido. Atualize a página.")
+    return index
+
+
+def _addons(tenant, category, raw, n_flavors):
+    """[(adicional, quantidade, onde)]; o mesmo adicional no mesmo lugar soma a quantidade."""
     chosen = raw.get("addons") or []
     if not chosen:
         return []
     if not category.allows_addons or not isinstance(chosen, list):
         raise OrderError("Esta pizza não aceita adicionais.")
-    result = []
+    merged = {}
     for entry in chosen:
         if not isinstance(entry, dict):
             raise OrderError("Adicional inválido.")
@@ -88,10 +107,25 @@ def _addons(tenant, category, raw):
         ).first()
         if not addon:
             raise OrderError("Um dos adicionais não está mais disponível. Atualize a página.")
-        result.append((addon, qty))
-    if sum(qty for _, qty in result) > MAX_ADDONS:
+        part = _addon_part(entry, n_flavors, category.kind in PIZZA_KINDS)
+        key = (addon.id, part)
+        merged[key] = (addon, merged.get(key, (None, 0))[1] + qty, part)
+    result = list(merged.values())
+    if sum(qty for _, qty, _ in result) > MAX_ADDONS:
         raise OrderError(f"Escolha no máximo {MAX_ADDONS} adicionais por pizza.")
     return result
+
+
+def addon_text(addon_name, qty, part, flavor_names):
+    """Como o adicional sai no pedido, no cupom e no WhatsApp: “1x Bacon (só na metade Calabresa)”."""
+    text = f"{qty}x {addon_name}"
+    if part == "meia":
+        return f"{text} (só em meia pizza)"
+    if part is not None:
+        n = len(flavor_names)
+        where = "na metade" if n == 2 else f"no 1/{n}"
+        return f"{text} (só {where} {flavor_names[part]})"
+    return text
 
 
 def _picks(category, raw, limit):
@@ -203,17 +237,22 @@ def price_item(tenant, raw):
     if border:
         price += _money(border.price)
 
-    addons = _addons(tenant, category, raw)
-    # adicional: preço de pizza pequena só em pizza pequena; lanche, açaí etc. pagam o preço cheio
-    whole = category.kind not in PIZZA_KINDS or not SMALL_PIZZA.search(label)
-    for addon, qty in addons:
-        price += qty * _money(addon.price_whole if whole else addon.price_half)
+    addons = _addons(tenant, category, raw, len(flavors))
+    # adicional: preço de pizza pequena só em pizza pequena; lanche, açaí etc. pagam o preço cheio.
+    # Só numa metade (ou só num sabor do meio a meio) paga o preço de metade, se o dono cadastrou um.
+    small = category.kind in PIZZA_KINDS and bool(SMALL_PIZZA.search(label))
+    for addon, qty, part in addons:
+        unit = addon.price_for(small, side=part is not None)
+        if unit is None:
+            raise OrderError(f"{addon.name} não tem a opção só na metade em {label}. Escolha na pizza toda.")
+        price += qty * _money(unit)
+    names = [p.name for p in flavors]
 
     return {
         "product_names": title[:255],
         "variant_label": label,
         "border_name": f"{re.sub(r'^Borda ', '', border.group_name)} - {border.name}"[:60] if border else "",
-        "addon_names": ", ".join(f"{qty}x {addon.name}" for addon, qty in addons)[:255],
+        "addon_names": ", ".join(addon_text(addon.name, qty, part, names) for addon, qty, part in addons)[:255],
         "extras": ", ".join(extras)[:255],
         "promo_name": " + ".join(dict.fromkeys(applied))[:120],
         "kind": category.kind,

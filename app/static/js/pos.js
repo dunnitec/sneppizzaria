@@ -10,7 +10,7 @@
   const token = document.querySelector('meta[name="csrf-token"]').content;
   const cart = [];
   const SMALL_PIZZA = /broto|pequen|mini|individual|meia/i; // adicional com preço de pequena (igual ao servidor)
-  let B = null; // item sendo montado: {cat, size, n, flavors[], border, addons{}, choice, qty, notes}
+  let B = null; // item sendo montado: {cat, size, n, flavors[], border, addons{"id|onde": {id, q, part}}, choice, qty, notes}
 
   /* ---------- origem do pedido ---------- */
   const channel = () => form.querySelector('[name="channel"]:checked').value;
@@ -92,6 +92,23 @@
   const comboOf = (c) => Object.assign({ sources: [], extras: [], choice_label: "", choice_options: [] }, c.combo || {});
   const isCombo = () => B.cat.kind === "metro";
   const isSingle = () => B.cat.kind === "lanche" || B.cat.kind === "montar";  // um item por vez, sem sabores
+  // adicional na pizza toda ("toda") ou só numa parte: "meia" (pizza de 1 sabor) ou o nº do sabor (meio a meio)
+  const addonWholeSize = () => isSingle() || !SMALL_PIZZA.test(B.size);
+  const sideOk = () => !isSingle() && !isCombo() && ["pizza", "doce"].includes(B.cat.kind);
+  function addonSide(a) { if (!sideOk()) return null; const v = addonWholeSize() ? a.side_whole : a.side_half; return v == null ? null : v; }
+  const addonUnit = (a, part) => part === "toda" ? (addonWholeSize() ? a.price_whole : a.price_half) : addonSide(a);
+  function partText(part) { if (part === "meia") return "só em meia pizza"; const f = B.flavors[part]; return `só ${B.n === 2 ? "na metade" : "no 1/" + B.n} ${f ? f.name : part + 1 + "º sabor"}`; }
+  const addonText = (x) => `${x.q}x ${D.addons.find((a) => a.id === x.id).name}${x.part === "toda" ? "" : ` (${partText(x.part)})`}`;
+  function fixAddonParts() {  // trocou o nº de sabores ou o tamanho: o que não vale mais vira pizza toda
+    const fixed = {};
+    Object.values(B.addons).forEach((x) => {
+      const a = D.addons.find((y) => y.id === x.id);
+      const bad = x.part !== "toda" && (!a || addonSide(a) == null || (x.part === "meia" ? B.n !== 1 : x.part >= B.n));
+      const part = bad ? "toda" : x.part, key = `${x.id}|${part}`;
+      fixed[key] = { id: x.id, part, q: ((fixed[key] || {}).q || 0) + x.q };
+    });
+    B.addons = fixed;
+  }
   const picksOf = () => B.cat.picks || { label: "Complementos", options: [] };
   const picksMax = () => { const p = B.flavors[0]; const v = p && B.cat.products.find((x) => x.id === p.id).variants.find((x) => x.label === B.size); return v ? v.max_flavors : 0; };
   const sizesOf = (c) => [...new Set(c.products.flatMap((p) => p.variants.map((v) => v.label)))];
@@ -115,8 +132,7 @@
     let p = Math.max(...chosen.map((f) => f.price));
     const border = D.borders.find((b) => b.id === B.border);
     if (border) p += border.price;
-    const whole = isSingle() || !SMALL_PIZZA.test(B.size);
-    Object.entries(B.addons).forEach(([id, q]) => { const a = D.addons.find((x) => x.id === Number(id)); if (a) p += q * (whole ? a.price_whole : a.price_half); });
+    Object.values(B.addons).forEach((x) => { const a = D.addons.find((y) => y.id === x.id); const u = a && addonUnit(a, x.part); if (u != null) p += x.q * u; });
     return p;
   }
 
@@ -169,10 +185,13 @@
     const borders = combo || single ? [] : borderOptions();
     if (borders.length) html += `<label class="grow">Borda<select data-border><option value="">Sem borda</option>${borders.map((b) => `<option value="${b.id}" ${B.border === b.id ? "selected" : ""}>${esc(b.group)} — ${esc(b.name)} (+${money(b.price)})</option>`).join("")}</select></label>`;
     if (!combo && B.cat.allows_addons) {
-      const whole = single || !SMALL_PIZZA.test(B.size);
-      const chosen = Object.entries(B.addons).map(([id, q]) => { const a = D.addons.find((x) => x.id === Number(id)); return `<button type="button" class="chip-btn on" data-addon-del="${id}" aria-label="Tirar ${esc(a.name)}">${q}x ${esc(a.name)} ✕</button>`; }).join("");
-      html += `<div class="addons"><span class="where-label">Adicionais</span><select data-addon-pick><option value="">Escolha um adicional…</option>${D.addons.map((a) => `<option value="${a.id}">${esc(a.name)} (+${money(whole ? a.price_whole : a.price_half)})</option>`).join("")}</select>
-        <button type="button" class="ghost small" data-addon-add>+ Adicionar</button>${chosen}<small class="hint">até 5 por item</small></div>`;
+      fixAddonParts();
+      const whole = addonWholeSize();
+      const chosen = Object.entries(B.addons).map(([key, x]) => `<button type="button" class="chip-btn on" data-addon-del="${esc(key)}" aria-label="Tirar ${esc(addonText(x))}">${esc(addonText(x))} ✕</button>`).join("");
+      const sides = D.addons.some((a) => addonSide(a) != null);
+      const places = sides ? `<select data-addon-where aria-label="Onde vai o adicional"><option value="toda">Pizza toda</option>${B.n === 1 ? `<option value="meia">Só em meia pizza</option>` : Array.from({ length: B.n }, (_, k) => `<option value="${k}">${esc(partText(k).replace(/^só/, "Só"))}</option>`).join("")}</select>` : "";
+      html += `<div class="addons"><span class="where-label">Adicionais</span><select data-addon-pick><option value="">Escolha um adicional…</option>${D.addons.map((a) => { const sd = addonSide(a); return `<option value="${a.id}">${esc(a.name)} (+${money(whole ? a.price_whole : a.price_half)}${sd != null ? ` · só ½ +${money(sd)}` : ""})</option>`; }).join("")}</select>
+        ${places}<button type="button" class="ghost small" data-addon-add>+ Adicionar</button>${chosen}<small class="hint">até 5 por item</small></div>`;
     }
     const c = comboOf(B.cat);
     if (combo && c.choice_options.length) html += `<label class="grow">${esc(c.choice_label || "Escolha")}<select data-choice><option value="">Escolha…</option>${c.choice_options.map((o) => `<option ${B.choice === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
@@ -209,9 +228,17 @@
     else if (t.dataset.n) { B.n = Number(t.dataset.n); B.flavors = B.flavors.slice(0, B.n); renderBuilder(); }
     else if (t.hasAttribute("data-add")) addItem();
     else if (t.hasAttribute("data-addon-add")) {
-      const id = builder.querySelector("[data-addon-pick]").value;
-      const total = Object.values(B.addons).reduce((a, b) => a + b, 0);
-      if (id && total < 5) { B.addons[id] = (B.addons[id] || 0) + 1; renderBuilder(); }
+      const id = Number(builder.querySelector("[data-addon-pick]").value);
+      const whereSel = builder.querySelector("[data-addon-where]"), w = whereSel ? whereSel.value : "toda";
+      const part = w === "toda" || w === "meia" ? w : Number(w);
+      const a = D.addons.find((x) => x.id === id);
+      const total = Object.values(B.addons).reduce((s, x) => s + x.q, 0);
+      if (!a || total >= 5) return;
+      if (part !== "toda" && addonSide(a) == null) { showError(`${a.name} não tem preço só na metade em ${B.size}. Escolha Pizza toda.`); return; }
+      const key = `${id}|${part}`;
+      B.addons[key] = { id, part, q: ((B.addons[key] || {}).q || 0) + 1 };
+      showError("");
+      renderBuilder();
     }
     else if (t.dataset.addonDel) { delete B.addons[t.dataset.addonDel]; renderBuilder(); }
   });
@@ -221,11 +248,13 @@
     const c = comboOf(B.cat);
     if (isCombo() && c.choice_options.length && !B.choice) { showError(`Escolha: ${c.choice_label}.`); return; }
     const border = D.borders.find((b) => b.id === B.border);
-    const addons = Object.entries(B.addons).map(([id, q]) => ({ id: Number(id), qty: q }));
+    fixAddonParts();
+    const addons = Object.values(B.addons).map((x) => x.part === "toda" ? { id: x.id, qty: x.q } : { id: x.id, qty: x.q, part: x.part });
+    const addonsText = Object.values(B.addons).map(addonText).join(", ");
     const title = isCombo() ? `${B.cat.name}: ${flavors.map((f) => f.name).join(" + ")}`
       : flavors.length > 1 ? flavors.map((f) => `1/${flavors.length} ${f.name}`).join(" + ") : flavors[0].name;
     const detail = [B.size, border ? `Borda ${border.group.replace(/^Borda /, "")} - ${border.name}` : "",
-      addons.length ? addons.map((a) => `${a.qty}x ${D.addons.find((x) => x.id === a.id).name}`).join(", ") : "",
+      addonsText,
       B.picks.length ? `${picksOf().label}: ${B.picks.join(", ")}` : "", B.choice, B.notes ? `Obs: ${B.notes}` : ""].filter(Boolean).join(" · ");
     cart.push({ sel: { category_id: B.cat.id, variant: B.size, flavors: flavors.map((f) => f.id), border_id: B.border, addons, combo_choice: B.choice || null, notes: B.notes, ...(B.cat.kind === "montar" ? { picks: [...B.picks] } : {}) },
       title, detail, price: unitPrice(), base: isCombo() ? unitPrice() : Math.max(...flavors.map((f) => f.price)), qty: B.qty });

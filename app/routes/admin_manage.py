@@ -24,8 +24,8 @@ from app.models import (
     ProductVariant,
     Promotion,
 )
-from app.routes.admin import (FormError, _category_or_404, _category_url, _name, _price, _reject, _save, admin_bp,
-                              save_category_look)
+from app.routes.admin import (FormError, _category_or_404, _category_url, _name, _optional_money, _price, _reject, _save,
+                              admin_bp, save_category_look)
 from app.services.business import MAX_PICKS
 from app.services.costs import MAX_FEE, PAY_METHODS, fee_rates
 from app.services.photos import PhotoError, delete_photo, normalize, save_photo
@@ -335,6 +335,8 @@ def addon_new():
             tenant_id=g.tenant.id, name=name,
             price_whole=_price(form.get("price_whole"), f"adicional {name} (inteira)"),
             price_half=_price(form.get("price_half"), f"adicional {name} (broto)"),
+            price_whole_side=_optional_money(form.get("price_whole_side"), f"adicional {name} (inteira, só metade)"),
+            price_half_side=_optional_money(form.get("price_half_side"), f"adicional {name} (broto, só metade)"),
         ))
         _save(f"Adicional “{name}” criado.")
     except FormError as e:

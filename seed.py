@@ -128,6 +128,8 @@ def seed_from_file(path, reset=False):
                 name=addon["name"],
                 price_whole=addon["price_whole"],
                 price_half=addon["price_half"],
+                price_whole_side=addon.get("price_whole_side"),  # só metade (opcional)
+                price_half_side=addon.get("price_half_side"),
             )
         )
 

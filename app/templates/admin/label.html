@@ -46,6 +46,9 @@
   /* linha PREMIUM: etiqueta preta com letra branca, para não sair uma promocional no lugar */
   .items .type.premium { background: #000; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .items small { display: block; font-size: calc(13pt * var(--fs)); }
+  /* borda em negrito, numa linha só dela, para o pizzaiolo não esquecer */
+  .items .borda { font-size: calc(15pt * var(--fs)); font-weight: 900; line-height: 1.25; margin-top: 0.5mm; }
+  .items .addon b { font-weight: 900; }
   .tot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2mm; font-size: calc(13pt * var(--fs)); }
   .tot span:last-child { white-space: nowrap; margin-left: auto; }
   .head, .eta, .tot, .pay { break-inside: avoid; page-break-inside: avoid; }
@@ -87,8 +90,10 @@
       <div class="pz"><span class="qty">{{ i.quantity }}x</span>
         <div class="names"><div>{{ v.head }}</div>{% for extra in v.lines %}<div>{{ extra }}</div>{% endfor %}</div></div>
       {% for part in parts %}<div class="part">{{ part }}</div>{% endfor %}
-      <small>{% if v.tag %}<span class="type{% if 'PREMIUM' in v.tag|upper %} premium{% endif %}">{{ v.tag|upper }}</span> {% endif %}{{ i|size_text }}{% if i.border_name %} · Borda {{ i.border_name }}{% endif %}</small>
-      {% if i.addon_names %}<small>+ {{ i.addon_names }}</small>{% endif %}
+      <small>{% if v.tag %}<span class="type{% if 'PREMIUM' in v.tag|upper %} premium{% endif %}">{{ v.tag|upper }}</span> {% endif %}{{ i|size_text }}</small>
+      {% if i.border_name %}<div class="borda">BORDA {{ i.border_name }}</div>{% endif %}
+      {% if i.addon_names %}{% for ad in i.addon_names.split(', ') %}{% set name, sep, where = ad.partition(' (só ') %}
+      <small class="addon">+ {{ name }}{% if sep %} <b>SÓ {{ where[:-1]|upper }}</b>{% endif %}</small>{% endfor %}{% endif %}
       {% if i.extras and not (combo and i.kind == 'metro') %}<small>Acompanha: {{ i.extras }}</small>{% endif %}
       {% if i.notes %}<div class="obs">OBS: {{ i.notes }}</div>{% endif %}
       {% if i.promo_name %}<small>Promoção: {{ i.promo_name }}</small>{% endif %}

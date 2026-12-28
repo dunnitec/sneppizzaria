@@ -190,7 +190,10 @@ def data_from_db(tenant, order_url, assets):
             if p.id in used
         ],
         "addons": [
-            {"id": a.id, "name": a.name, "price_whole": float(a.price_whole), "price_half": float(a.price_half)}
+            {"id": a.id, "name": a.name, "price_whole": float(a.price_whole), "price_half": float(a.price_half),
+             # só numa metade da pizza (inteira / broto); None = o cliente não vê essa opção naquele tamanho
+             "side_whole": None if a.price_whole_side is None else float(a.price_whole_side),
+             "side_half": None if a.price_half_side is None else float(a.price_half_side)}
             for a in Addon.query.filter_by(tenant_id=tenant.id, active=True).order_by(Addon.id)
         ],
         "borders": [

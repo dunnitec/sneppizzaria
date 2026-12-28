@@ -74,12 +74,17 @@ def cost_of(menu, category_id, label, flavors, border_name="", addon_names=""):
     if addon_names and pct is not None:
         from app.services.pricing import SMALL_PIZZA
 
-        whole = not SMALL_PIZZA.search(label or "")
+        small = bool(SMALL_PIZZA.search(label or ""))
         for chunk in addon_names.split(", "):
             qty, _, name = chunk.partition("x ")
-            addon = menu.addons.get(name)
-            if addon is not None and qty.isdigit():
-                total += int(qty) * Decimal(addon.price_whole if whole else addon.price_half) * pct
+            # “1x Bacon (só na metade Calabresa)”: adicional só numa parte da pizza, preço de metade
+            side = re.match(r"^(.*) \(só (?:em meia pizza|na metade .+|no 1/\d+ .+)\)$", name)
+            addon = menu.addons.get(side.group(1) if side else name)
+            unit = addon.price_for(small, side=bool(side)) if addon is not None else None
+            if unit is None and addon is not None:  # metade sem preço cadastrado hoje: estima pela pizza toda
+                unit = addon.price_for(small)
+            if unit is not None and qty.isdigit():
+                total += int(qty) * Decimal(unit) * pct
     return total.quantize(CENT)
 
 

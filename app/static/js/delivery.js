@@ -156,10 +156,10 @@ function filterMenu(){
 }
 
 /* ---------- fluxo (modal em etapas) ---------- */
-let F=null; // {card, n, step, flavors:[], border:null, addons:{}, qty, notes}
+let F=null; // {card, n, step, flavors:[], border:null, addons:{i:qtd}, addonAt:{i:onde}, qty, notes}
 function startFlow(ci,ki,n){
   const k=CATS[ci].cards[ki];
-  F={card:k,n,step:0,flavors:[],border:null,addons:{},choice:null,qty:1,notes:""};
+  F={card:k,n,step:0,flavors:[],border:null,addons:{},addonAt:{},choice:null,qty:1,notes:""};
   renderStep();
   document.getElementById("ovl").classList.add("on");
 }
@@ -211,6 +211,15 @@ const mixOk=()=>!F.flavors.length||F.flavors.some(f=>f&&!f.mix);
 const mixTag=p=>p.mix?` <i class="mix-tag">${esc(p.mix)}</i>`:"";
 const mixHead=(pool,pi)=>pool[pi].mix&&(!pi||!pool[pi-1].mix)?`<div class="mix-sep">Sabores ${esc(pool[pi].mix)} (meio a meio)</div>`:"";
 function isPremium(){return !!F.card.cat.allows_addons;}
+// adicional na pizza toda ou só numa parte: "toda", "meia" (pizza de 1 sabor) ou o nº do sabor (meio a meio).
+// O preço de metade é o que o dono cadastrou em Bordas e adicionais; sem ele, só pizza toda.
+const addonWhole=()=>isSingle()||!SMALL_PIZZA.test(F.card.label);
+function addonSide(a){if(isSingle()||!["pizza","doce"].includes(F.card.cat.kind))return null;const v=addonWhole()?a.side_whole:a.side_half;return v==null?null:v;}
+function addonPart(i){const w=(F.addonAt||{})[i];return w==null||addonSide(DATA.addons[i])==null||(w==="meia"&&F.n!==1)||(typeof w==="number"&&w>=F.n)?"toda":w;}
+function addonPrice(i){const a=DATA.addons[i];return addonPart(i)==="toda"?(addonWhole()?a.price_whole:a.price_half):addonSide(a);}
+function partLabel(w){if(w==="meia")return "só em meia pizza";const f=F.flavors[w];return `só ${F.n===2?"na metade":"no 1/"+F.n} ${f?f.name:(w+1)+"º sabor"}`;}
+function addonLine(i,q){const w=addonPart(i);return `${q}x ${DATA.addons[i].name}${w==="toda"?"":" ("+partLabel(w)+")"}`;}
+function addonAt(i,w){F.addonAt[i]=w;renderStep();}
 function borderLabel(b){return b.group.replace(/^Borda /,"")+" - "+b.name;}
 // bordas que valem para a pizza escolhida (o dono define em Bordas e adicionais → Onde aparece)
 function borderOptions(){const k=F.card;if(F.flavors.some(f=>f&&f.no_border))return []; // calzone etc.
@@ -241,8 +250,7 @@ function unitPrice(){
   const k=F.card; let p;
   if(k.cat.kind==="metro") p=k.fixed; else p=Math.max(...F.flavors.map(f=>f.price));
   if(F.border!=null) p+=DATA.borders[F.border].price;
-  const whole=isSingle()||!SMALL_PIZZA.test(k.label);
-  Object.entries(F.addons).forEach(([i,q])=>{const a=DATA.addons[i];p+=q*(whole?a.price_whole:a.price_half);});
+  Object.entries(F.addons).forEach(([i,q])=>{p+=q*addonPrice(i);});
   return p;
 }
 function renderStep(){
@@ -292,14 +300,16 @@ function renderStep(){
     t=pk.label; sub=`Escolha até ${max} (grátis) · ${got} de ${max}`;
     body=pk.options.map((o,i)=>{const on=F.picks.includes(o);return `<div class="opt multi ${on?"sel":""}" onclick="pickOption(${i})" role="checkbox" aria-checked="${on}"><span class="ck-box" aria-hidden="true">${on?"✓":""}</span><div class="grow" style="font-weight:400">${esc(o)}</div></div>`;}).join("");
   } else if(st.type==="addons"){
-    t="Adicionais"; sub=`Escolha entre 0 e 5 opções${isSingle()?"":" para a pizza"}.`;
-    const whole=isSingle()||!SMALL_PIZZA.test(F.card.label);
-    body=DATA.addons.map((a,i)=>`<div class="opt" style="cursor:default"><div class="cnt"><button class="m" onclick="addon(${i},-1)">−</button><span>${F.addons[i]||0}</span><button class="p" onclick="addon(${i},1)">+</button></div><div class="grow" style="font-weight:400">${esc(a.name)}</div><span class="pr">${money(whole?a.price_whole:a.price_half)}</span></div>`).join("");
+    const anySide=DATA.addons.some(a=>addonSide(a)!=null);
+    t="Adicionais"; sub=`Escolha entre 0 e 5 opções${isSingle()?"":" para a pizza"}.${anySide?" Dá para pôr na pizza toda ou só numa metade.":""}`;
+    body=DATA.addons.map((a,i)=>{const q=F.addons[i]||0, side=addonSide(a), w=addonPart(i);
+      const places=side==null||!q?"":`<div class="where"><button class="${w==="toda"?"on":""}" onclick="addonAt(${i},'toda')">Pizza toda</button>${F.n===1?`<button class="${w==="meia"?"on":""}" onclick="addonAt(${i},'meia')">Só em meia pizza</button>`:F.flavors.map((f,k)=>`<button class="${w===k?"on":""}" onclick="addonAt(${i},${k})">${F.n===2?"Só na metade":"Só no 1/"+F.n} ${esc(f?f.name:(k+1)+"º sabor")}</button>`).join("")}</div>`;
+      return `<div class="opt addon" style="cursor:default"><div class="line"><div class="cnt"><button class="m" onclick="addon(${i},-1)">−</button><span>${q}</span><button class="p" onclick="addon(${i},1)">+</button></div><div class="grow" style="font-weight:400">${esc(a.name)}</div><span class="pr">${money(q?addonPrice(i):addonWhole()?a.price_whole:a.price_half)}${side!=null&&!q?`<small class="half-price">só ½ ${money(side)}</small>`:""}</span></div>${places}</div>`;}).join("");
   } else {
     t="Confirmação"; sub="Escolha a quantidade do item"; nextLbl="Adicionar";
     const k=F.card, up=unitPrice();
     const ttl=isSingle()?`${F.flavors[0].name}${k.label!=="Único"?" · "+k.label:""}`:k.cat.kind==="metro"?`${k.title}`:`PIZZA ${k.cat.name.replace(/^Pizzas? /i,"")} ${k.label}${k.slices?` · ${k.slices} pedaços`:""} (${F.n} sabor${F.n>1?"es":""})`;
-    body=`<div class="conf"><div class="row"><div><div class="ttl">${esc(ttl)}</div>${isSingle()?(F.picks.length?`<div class="sub">${esc(picksOf().label)}: ${esc(F.picks.join(", "))}</div>`:""):F.flavors.map(f=>`<div class="sub">1 x ${F.n>1?"1/"+F.n+" ":""}${esc(f.name)}</div>`).join("")}${F.border!=null?`<div class="sub">Borda: ${esc(borderLabel(DATA.borders[F.border]))}</div>`:""}${Object.entries(F.addons).filter(([,q])=>q>0).map(([i,q])=>`<div class="sub">${q} x ${esc(DATA.addons[i].name)}</div>`).join("")}${comboExtras()?`<div class="sub">Acompanha: ${esc(comboExtras())}</div>`:""}${drinkPicked().map(d=>`<div class="sub">+ ${d.q} x ${esc(d.p.name)}${d.v.label&&d.v.label!=="Único"?" "+esc(d.v.label):""} (${money(d.q*d.v.price)})</div>`).join("")}</div>
+    body=`<div class="conf"><div class="row"><div><div class="ttl">${esc(ttl)}</div>${isSingle()?(F.picks.length?`<div class="sub">${esc(picksOf().label)}: ${esc(F.picks.join(", "))}</div>`:""):F.flavors.map(f=>`<div class="sub">1 x ${F.n>1?"1/"+F.n+" ":""}${esc(f.name)}</div>`).join("")}${F.border!=null?`<div class="sub">Borda: ${esc(borderLabel(DATA.borders[F.border]))}</div>`:""}${Object.entries(F.addons).filter(([,q])=>q>0).map(([i,q])=>`<div class="sub">${esc(addonLine(i,q))}</div>`).join("")}${comboExtras()?`<div class="sub">Acompanha: ${esc(comboExtras())}</div>`:""}${drinkPicked().map(d=>`<div class="sub">+ ${d.q} x ${esc(d.p.name)}${d.v.label&&d.v.label!=="Único"?" "+esc(d.v.label):""} (${money(d.q*d.v.price)})</div>`).join("")}</div>
       <div><div class="cnt" style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><button class="m" style="width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#fff;font-weight:700" onclick="F.qty=Math.max(1,F.qty-1);renderStep()">−</button><span>${F.qty}</span><button style="width:22px;height:22px;border-radius:50%;border:0;background:#2fb344;color:#fff;font-weight:700" onclick="F.qty++;renderStep()">+</button></div>
       <div class="big">${money(up*F.qty+drinksTotal())}<small>${money(up)}${drinkPicked().length?" + bebida":""}</small></div></div></div>
       <textarea placeholder="Observações" oninput="F.notes=this.value">${esc(F.notes)}</textarea>
@@ -330,16 +340,16 @@ function pickOption(i){
   renderStep();
 }
 function pickFlavor(pi){F.flavors[steps()[F.step].i]=flavorPool()[pi];if(!borderOptions().length)F.border=null;renderStep();}
-function addon(i,d){const tot=Object.values(F.addons).reduce((s,q)=>s+q,0);const cur=F.addons[i]||0;if(d>0&&tot>=5)return;F.addons[i]=Math.max(0,cur+d);if(!F.addons[i])delete F.addons[i];renderStep();}
+function addon(i,d){const tot=Object.values(F.addons).reduce((s,q)=>s+q,0);const cur=F.addons[i]||0;if(d>0&&tot>=5)return;F.addons[i]=Math.max(0,cur+d);if(!F.addons[i]){delete F.addons[i];if(F.addonAt)delete F.addonAt[i];}renderStep();}
 function next(){
   const s=steps();
   if(s[F.step].type==="confirm"){
     const k=F.card;
     const title=isSingle()?F.flavors[0].name:k.cat.kind==="metro"?`${k.cat.name}: ${F.flavors.map(f=>f.name).join(" + ")}`:(F.n>1?F.flavors.map(f=>`1/${F.n} ${f.name}`).join(" + "):F.flavors[0].name);
     // sel = o que foi escolhido (ids); é isso que o servidor usa para calcular o preço. O restante é só exibição.
-    const sel={category_id:k.cat.id,variant:k.label,flavors:F.flavors.map(f=>f.id),border_id:F.border!=null?DATA.borders[F.border].id:null,addons:Object.entries(F.addons).map(([i,q])=>({id:DATA.addons[i].id,qty:q})),combo_choice:F.choice||null,...(isSingle()&&F.card.cat.kind==="montar"?{picks:[...F.picks]}:{})};
+    const sel={category_id:k.cat.id,variant:k.label,flavors:F.flavors.map(f=>f.id),border_id:F.border!=null?DATA.borders[F.border].id:null,addons:Object.entries(F.addons).map(([i,q])=>{const w=addonPart(i);return w==="toda"?{id:DATA.addons[i].id,qty:q}:{id:DATA.addons[i].id,qty:q,part:w};}),combo_choice:F.choice||null,...(isSingle()&&F.card.cat.kind==="montar"?{picks:[...F.picks]}:{})};
     const base=isCombo()?k.fixed:Math.max(...F.flavors.map(f=>f.price));
-    cart.push({sel,base,title,variant:k.label,border:F.border!=null?borderLabel(DATA.borders[F.border]):"",addons:Object.entries(F.addons).map(([i,q])=>`${q}x ${DATA.addons[i].name}`).join(", "),extras:isSingle()?(F.picks.length?`${picksOf().label}: ${F.picks.join(", ")}`:""):comboExtras(),notes:F.notes.trim(),price:unitPrice(),qty:F.qty});
+    cart.push({sel,base,title,variant:k.label,border:F.border!=null?borderLabel(DATA.borders[F.border]):"",addons:Object.entries(F.addons).map(([i,q])=>addonLine(i,q)).join(", "),extras:isSingle()?(F.picks.length?`${picksOf().label}: ${F.picks.join(", ")}`:""):comboExtras(),notes:F.notes.trim(),price:unitPrice(),qty:F.qty});
     const drinks=drinkPicked(); drinks.forEach(d=>pushDrink(d.c,d.p,d.v,d.q));
     const more=F.more, slug=k.cat.slug;
     closeModal();renderCart();

@@ -192,6 +192,15 @@ footer .st.open{color:var(--ok)}
 .opt .cnt{display:flex;align-items:center;gap:8px}
 .opt .cnt button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line-strong);background:#202024;color:#fff;font-weight:800;cursor:pointer;line-height:24px}
 .opt .cnt .p{background:var(--red);border-color:var(--red)}
+/* adicional: pizza toda ou só numa metade */
+.opt.addon{flex-direction:column;align-items:stretch;gap:10px}
+.opt.addon .line{display:flex;gap:12px;align-items:center}
+.opt.addon .grow{min-width:0}
+.opt.addon .pr{flex:none;display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.opt.addon .half-price{font-size:11px;color:var(--muted)}
+.opt.addon .where{display:flex;flex-wrap:wrap;gap:6px}
+.opt.addon .where button{border:1px solid var(--line-strong);background:transparent;color:inherit;border-radius:999px;padding:7px 12px;font-size:13px;cursor:pointer}
+.opt.addon .where button.on{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
 .md .ft{padding:12px 18px calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px;border-top:1px solid var(--line);background:var(--surface)}
 .md .ft button{flex:1;height:50px;border-radius:12px;font:800 16px var(--display);cursor:pointer}
 .md .ft .bk{background:transparent;border:1.5px solid var(--line-strong);color:#ddd;flex:0 0 116px}
